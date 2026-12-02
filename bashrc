@@ -13,23 +13,26 @@
 #  ENVIRONMENT
 # ==============================================================================
 
-export SCRAM_ARCH=el8_amd64_gcc13
+# lx04 (Imperial) is Rocky 9, so el9 releases run natively
+export SCRAM_ARCH=el9_amd64_gcc13
 export EDITOR=vim
 export VISUAL=vim
 
 # -- PATH (idempotent helper so re-sourcing never duplicates entries) ----------
 _path_prepend() { [[ ":$PATH:" != *":$1:"* ]] && export PATH="$1:$PATH"; }
 
-_path_prepend "/afs/cern.ch/user/m/mmarriot/tools/node/bin"
-
-# user-local tools
+# user-local tools (node lives in ~/opt/node, linked from ~/bin;
+# npm -g installs go to ~/.npm-global, see ~/.npmrc)
+_path_prepend "$HOME/.npm-global/bin"
 _path_prepend "$HOME/.local/bin"
 _path_prepend "$HOME/bin"
-_path_prepend "$HOME/bin"
 
-_path_prepend "/afs/cern.ch/cms/caf/scripts"
 _path_prepend "/cvmfs/cms.cern.ch/share/x86_64/cms/prmon/v2026022600/bin"
 _path_prepend "/cvmfs/cms.cern.ch/common"
+
+# cmsrel / cmsenv (lxplus gets these from the system profile; lx04 doesn't).
+# Needed by cmsrel-cd and cms-refresh below.
+[ -f /cvmfs/cms.cern.ch/cmsset_default.sh ] && source /cvmfs/cms.cern.ch/cmsset_default.sh
 
 # CUDA toolkit: nvcc, ncu, nsys, cuda-gdb, compute-sanitizer.
 # /usr/local/cuda is a symlink to the current default (12.9 today), so this
@@ -224,7 +227,7 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__prompt_build"
 #  CDPATH  (so you can `cd CMSSW_14_1_0` from anywhere)
 # ==============================================================================
 
-CDPATH=.:~:/afs/cern.ch/user/m/mmarriot:/eos/user/m/mmarriot
+CDPATH=.:~
 
 
 
@@ -389,16 +392,13 @@ lastlog() {
 alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
-alias eo='cd /eos/user/m/mmarriot/'
-alias no='cd /eos/user/m/mmarriot/Notes/Y1'
-alias cf='cd /eos/user/m/mmarriot/cp/comp'
+alias vols='cd /vols/cms/mm1221'
 
 # -- listing -------------------------------------------------------------------
 alias ls='ls --color=auto'
 alias ll='ls -lah --color=auto'
 alias lt='ls -lahtr --color=auto'
 alias l.='ls -d .* --color=auto'
-alias da='cd /data/mmarriot/'
 alias mkdir='mkdir -pv'
 
 alias ft='stty sane'
@@ -410,11 +410,6 @@ alias du='du -h'
 alias free='free -h'
 alias n=vim
 alias cmsrun='cmsRun'       # the classic 11pm typo fix
-
-alias s='cd /eos/user/m/mmarriot/Notes/STEAM/'
-
-# -- EOS -----------------------------------------------------------------------
-alias eos-ls='eos root://eosuser.cern.ch ls /eos/user/m/mmarriot'
 
 # -- HTCondor --------------------------------------------------------------------
 alias hq='condor_q'
@@ -435,12 +430,6 @@ esac
 # ==============================================================================
 #  FUNCTIONS
 # ==============================================================================
-
-# Copy files to SWAN projects
-TEST() {
-    echo "Copying $* -> /eos/user/m/mmarriot/SWAN_projects/"
-    cp -r "$@" /eos/user/m/mmarriot/SWAN_projects/
-}
 
 # man pages with colour
 man() {
@@ -479,12 +468,16 @@ copy() {
 alias pbcopy=copy
 
 
-export PIXI_HOME="/data/mmarriot/bin/pixi"
-export PIXI_CACHE_DIR="/data/mmarriot/cache/pixi-cache"
-# export TMPDIR="/data/mmarriot/tmp"
-# mkdir -p "$PIXI_CACHE_DIR" "$TMPDIR"
+# pixi global tools (vim 9.2, clangd) live in ~/.pixi. Keep it small:
+# home has a ~40G quota; big project envs belong on /vols.
+# Shared interactive node: scratch goes in ~/tmp, never /tmp.
+export PIXI_HOME="$HOME/.pixi"
+export PIXI_CACHE_DIR="$HOME/.cache/pixi"
+export RATTLER_CACHE_DIR="$PIXI_CACHE_DIR"
+export TMPDIR="$HOME/tmp"
+mkdir -p "$TMPDIR"
 
-export PATH="/data/mmarriot/bin/pixi/bin:$PATH"   # (already there)
+_path_prepend "$PIXI_HOME/bin"
 #eval "$(pixi completion --shell bash)"
 
 # ==============================================================================

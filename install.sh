@@ -48,10 +48,10 @@ fi
 # -- command-line tools ------------------------------------------------------
 # clangd/clang-format/clang-tidy come from `cmsenv` (CVMFS) - not installed here.
 # These are single static (musl) binaries - no glibc dependency, no conda
-# dependency trees (this AFS home has a 10 GB quota). Binaries live on /data
-# (roomy) and are symlinked into ~/.local/bin so AFS usage stays near zero.
+# dependency trees (home has a small quota). On lx04 they're ~70 MB in total,
+# so they live in home and are symlinked into ~/.local/bin.
 mkdir -p "$HOME/.local/bin"
-TOOLS_BIN="/data/mmarriot/tools/bin"
+TOOLS_BIN="${TOOLS_BIN:-$HOME/.local/share/tools/bin}"
 mkdir -p "$TOOLS_BIN"
 
 # latest musl/static asset URL for a github repo matching a grep pattern
