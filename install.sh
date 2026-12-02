@@ -26,6 +26,7 @@ link() {
 link vimrc        .vimrc
 link tmux.conf     .tmux.conf
 link bashrc        .bashrc
+link bash_profile  .bash_profile
 link gitconfig     .gitconfig
 link config/tmux   .config/tmux
 link config/git    .config/git
@@ -39,6 +40,23 @@ if [[ ! -f "$HOME/.vim/autoload/plug.vim" ]]; then
         https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
 fi
 
+# -- vim 9.2 (CMS Connect's system vim is 8.2: no virtual text for notes) --
+vim_ver="$(PATH="$HOME/.pixi/bin:$PATH"; vim --version 2>/dev/null | head -1 || true)"
+if [[ "$vim_ver" != *"Vi IMproved 9"* ]]; then
+    PIXI="$(command -v pixi || echo "$HOME/.pixi/bin/pixi")"
+    if [[ ! -x "$PIXI" ]]; then
+        echo "installing pixi"
+        curl -fsSL https://pixi.sh/install.sh | PIXI_NO_PATH_UPDATE=1 bash
+    fi
+    echo "installing vim 9 (pixi global)"
+    "$PIXI" global install vim
+fi
+if [[ ! -d "$HOME/src/vim-ask" ]]; then
+    echo "cloning vim-ask"
+    git clone git@github.com:mmarriot/vim-ask.git "$HOME/src/vim-ask" \
+        || echo "  ! vim-ask: clone failed (needs GitHub ssh access)"
+fi
+
 # -- tmux plugin manager (TPM) ----------------------------------------------
 if [[ ! -d "$HOME/.tmux/plugins/tpm" ]]; then
     echo "installing tpm"
@@ -50,8 +68,9 @@ fi
 # These are single static (musl) binaries - no glibc dependency, no conda
 # dependency trees (this AFS home has a 10 GB quota). Binaries live on /data
 # (roomy) and are symlinked into ~/.local/bin so AFS usage stays near zero.
+# CMS Connect: no /data and no quota on /home, so they live under ~/.local/opt.
 mkdir -p "$HOME/.local/bin"
-TOOLS_BIN="/data/mmarriot/tools/bin"
+TOOLS_BIN="$HOME/.local/opt/tools/bin"
 mkdir -p "$TOOLS_BIN"
 
 # latest musl/static asset URL for a github repo matching a grep pattern

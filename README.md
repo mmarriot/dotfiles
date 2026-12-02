@@ -9,6 +9,7 @@ vim + tmux + bash config, tuned for CMSSW / performance work on CPU & GPU code.
 | `vimrc`               | `~/.vimrc`         |
 | `tmux.conf`           | `~/.tmux.conf`     |
 | `bashrc`              | `~/.bashrc`        |
+| `bash_profile`        | `~/.bash_profile`  |
 | `gitconfig`           | `~/.gitconfig`     |
 | `vim/colors/`         | `~/.vim/colors/`   |
 | `config/tmux/`        | `~/.config/tmux/`  |
@@ -37,6 +38,20 @@ prompt and fzf. Alternatives in `vim/colors`: `modus_tinted` (brighter),
 and fzf use the terminal's 16 palette colours, so Ghostty's theme sets the exact
 shades; vim uses truecolour. Ghostty draws the cursor (red); vim and bash vi-mode
 only switch its shape: block in normal mode, bar in insert.
+
+## CMS Connect branch (`cmsconnect`, cmscon.hep.wisc.edu)
+
+Same as `main`, adapted for this host:
+
+- **vim 9.2 from pixi** (`~/.pixi/bin`, first on PATH). The system vim is 8.2, which
+  has no virtual text, so notes and review markers would fail. `install.sh` installs it.
+- **`bash_profile`**: ssh/tmux start login shells, and this home ships no
+  `~/.bash_profile`, so without it `~/.bashrc` never loads.
+- **No /eos, /data, or CERN AFS**: those aliases, CDPATH entries and `PIXI_HOME`
+  are dropped or guarded. CLI tools go to `~/.local/opt/tools/bin` (no quota on /home).
+- **tmux 3.2a**: `allow-passthrough` (3.3+) is set with `-q`; passthrough is always on in 3.2.
+- **vim-ask** is cloned to `~/src/vim-ask` by `install.sh`. vim-cmssw (lxplus-only, not
+  on GitHub) is loaded only if `~/src/vim-cmssw` exists.
 
 ## Install (new machine)
 

@@ -20,14 +20,17 @@ export VISUAL=vim
 # -- PATH (idempotent helper so re-sourcing never duplicates entries) ----------
 _path_prepend() { [[ ":$PATH:" != *":$1:"* ]] && export PATH="$1:$PATH"; }
 
-_path_prepend "/afs/cern.ch/user/m/mmarriot/tools/node/bin"
+# lxplus-only paths: harmless no-ops elsewhere, but skip them when absent
+[ -d /afs/cern.ch/user/m/mmarriot/tools/node/bin ] && _path_prepend "/afs/cern.ch/user/m/mmarriot/tools/node/bin"
 
 # user-local tools
 _path_prepend "$HOME/.local/bin"
 _path_prepend "$HOME/bin"
-_path_prepend "$HOME/bin"
+# pixi global tools (vim 9.2 - the system vim on CMS Connect is 8.2, too old
+# for the virtual-text notes and review markers in vimrc)
+_path_prepend "$HOME/.pixi/bin"
 
-_path_prepend "/afs/cern.ch/cms/caf/scripts"
+[ -d /afs/cern.ch/cms/caf/scripts ] && _path_prepend "/afs/cern.ch/cms/caf/scripts"
 _path_prepend "/cvmfs/cms.cern.ch/share/x86_64/cms/prmon/v2026022600/bin"
 _path_prepend "/cvmfs/cms.cern.ch/common"
 
@@ -224,7 +227,7 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__prompt_build"
 #  CDPATH  (so you can `cd CMSSW_14_1_0` from anywhere)
 # ==============================================================================
 
-CDPATH=.:~:/afs/cern.ch/user/m/mmarriot:/eos/user/m/mmarriot
+CDPATH=.:~:~/ticl_lab_all
 
 
 
@@ -389,16 +392,12 @@ lastlog() {
 alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
-alias eo='cd /eos/user/m/mmarriot/'
-alias no='cd /eos/user/m/mmarriot/Notes/Y1'
-alias cf='cd /eos/user/m/mmarriot/cp/comp'
 
 # -- listing -------------------------------------------------------------------
 alias ls='ls --color=auto'
 alias ll='ls -lah --color=auto'
 alias lt='ls -lahtr --color=auto'
 alias l.='ls -d .* --color=auto'
-alias da='cd /data/mmarriot/'
 alias mkdir='mkdir -pv'
 
 alias ft='stty sane'
@@ -411,10 +410,6 @@ alias free='free -h'
 alias n=vim
 alias cmsrun='cmsRun'       # the classic 11pm typo fix
 
-alias s='cd /eos/user/m/mmarriot/Notes/STEAM/'
-
-# -- EOS -----------------------------------------------------------------------
-alias eos-ls='eos root://eosuser.cern.ch ls /eos/user/m/mmarriot'
 
 # -- HTCondor --------------------------------------------------------------------
 alias hq='condor_q'
@@ -435,12 +430,6 @@ esac
 # ==============================================================================
 #  FUNCTIONS
 # ==============================================================================
-
-# Copy files to SWAN projects
-TEST() {
-    echo "Copying $* -> /eos/user/m/mmarriot/SWAN_projects/"
-    cp -r "$@" /eos/user/m/mmarriot/SWAN_projects/
-}
 
 # man pages with colour
 man() {
@@ -479,12 +468,8 @@ copy() {
 alias pbcopy=copy
 
 
-export PIXI_HOME="/data/mmarriot/bin/pixi"
-export PIXI_CACHE_DIR="/data/mmarriot/cache/pixi-cache"
-# export TMPDIR="/data/mmarriot/tmp"
-# mkdir -p "$PIXI_CACHE_DIR" "$TMPDIR"
-
-export PATH="/data/mmarriot/bin/pixi/bin:$PATH"   # (already there)
+# pixi lives in its default ~/.pixi here (/home has no quota on CMS Connect);
+# ~/.pixi/bin is on PATH above.
 #eval "$(pixi completion --shell bash)"
 
 # ==============================================================================

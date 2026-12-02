@@ -78,7 +78,9 @@ Plug 'ojroques/vim-oscyank', {'branch': 'main'}
 Plug 'voldikss/vim-floaterm'
 Plug 'justinmk/vim-dirvish'
 Plug '~/src/vim-ask'                         " select code, ask Claude about it
-Plug '~/src/vim-cmssw'                       " SASS / x86 of the line you're reading
+if isdirectory(expand('~/src/vim-cmssw'))     " lxplus only; not on GitHub
+  Plug '~/src/vim-cmssw'                     " SASS / x86 of the line you're reading
+endif
 call plug#end()
 
 " -- Settings ------------------------------------------------------------------
