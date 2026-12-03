@@ -29,7 +29,7 @@
 "       :Changes  explorer tags and gutter signs only, no diffs  :ChangesOff
 "
 " Files (dirvish): <leader>e or -  open the current file's directory, cursor on it
-"   Enter open   -  up a level   o/a  open in split/vsplit   R  reload   gq  close
+"   Enter open (images too: drawn in the window)   -  up a level   o/a  open in split/vsplit   R  reload   gq  close
 "   %  new file (name/ for a directory)   r  rename/move   D  delete (also in Visual)
 "   A directory is a plain buffer of paths, so / searches it and :Shdo mv/rm/...
 "   runs a shell command on the listed (or visually selected) lines.
@@ -390,6 +390,152 @@ augroup vimrc_dirvish
   autocmd FileType dirvish nnoremap <buffer><silent> r :call <SID>DirvishRename()<CR>
   autocmd FileType dirvish nnoremap <buffer><silent> D :call <SID>DirvishDelete()<CR>
   autocmd FileType dirvish xnoremap <buffer><silent> D :call <SID>DirvishDelete()<CR>
+augroup END
+
+" -- Images: opening a png/jpg/gif/webp shows it, like any other buffer ---------------
+"   +  zoom in   _  zoom out   =  fit   h j k l / arrows  pan (counts work)   -  dirvish
+" The image goes to Ghostty once (Kitty graphics, wrapped for tmux); the buffer holds
+" placeholder characters that Ghostty draws as the image, so vim and tmux only handle
+" text. Ghostty fits the whole image into a c x r grid of cells; zooming makes that grid
+" bigger than the window and the buffer shows a window-sized slice of it, so a zoom or
+" pan sends ~40 bytes and rewrites one screen of text, never the image. The first cell of
+" each row names its grid row and column with combining marks (kitty's table of 297),
+" which caps the grid at 297 rows and the slice's left edge at column 296 (~3.5x on a
+" full-width window). The placeholders' colour #RRGGBB is the image id.
+" get(): re-sourcing the vimrc must not reset these under images that are open
+let s:marks = get(s:, 'marks', [])    " row/column marks, built on first use
+let s:cell = get(s:, 'cell', [])      " [width, height] of a cell in px
+let s:serial = get(s:, 'serial', 0)   " ids must stay unique, or Ghostty swaps pixels
+
+function! s:Gfx(cmd) abort
+  let apc = "\e_G" . a:cmd . "\e\\"
+  call echoraw(empty($TMUX) ? apc : "\ePtmux;" . substitute(apc, "\e", "\e\e", 'g') . "\e\\")
+endfunction
+
+function! s:CellSize() abort    " tmux knows the client's cell size; else guess 10x20
+  let px = empty($TMUX) ? [] : map(split(system(
+        \ "tmux display -p '#{client_cell_width} #{client_cell_height}'")), 'str2nr(v:val)')
+  let s:cell = len(px) == 2 && px[0] > 0 && px[1] > 0 ? px : [10, 20]
+endfunction
+
+function! s:ImageOpen() abort
+  let file = expand('<amatch>:p')
+  call s:ImageFree(bufnr())                           " :e! sends it again
+  if empty(s:marks)
+    for r in split('305 30D-30E 310 312 33D-33F 346 34A-34C 350-352 357 35B 363-36F 483-487'
+          \ . ' 592-595 597-599 59C-5A1 5A8-5A9 5AB-5AC 5AF 5C4 610-617 657-65B 65D-65E 6D6-6DC'
+          \ . ' 6DF-6E2 6E4 6E7-6E8 6EB-6EC 730 732-733 735-736 73A 73D 73F-741 743 745 747'
+          \ . ' 749-74A 7EB-7F1 7F3 816-819 81B-823 825-827 829-82D 951 953-954 F82-F83 F86-F87'
+          \ . ' 135D-135F 17DD 193A 1A17 1A75-1A7C 1B6B 1B6D-1B73 1CD0-1CD2 1CDA-1CDB 1CE0'
+          \ . ' 1DC0-1DC1 1DC3-1DC9 1DCB-1DCC 1DD1-1DE6 1DFE 20D0-20D1 20D4-20D7 20DB-20DC 20E1'
+          \ . ' 20E7 20E9 20F0 2CEF-2CF1 2DE0-2DFF A66F A67C-A67D A6F0-A6F1 A8E0-A8F1 AAB0'
+          \ . ' AAB2-AAB3 AAB7-AAB8 AABE-AABF AAC1 FE20-FE26 10A0F 10A38 1D185-1D189 1D1AA-1D1AD'
+          \ . ' 1D242-1D244')
+      let [a, b] = split(r . '-' . r, '-')[0 : 1]
+      let s:marks += map(range(str2nr(a, 16), str2nr(b, 16)), 'nr2char(v:val)')
+    endfor
+    call s:CellSize()
+  endif
+  " Ids from the pid: every vim in every tmux pane shares Ghostty's image store.
+  let s:serial += 1
+  let id = (getpid() * 4096 + s:serial) % 0xFFFFFF + 1
+  let png = readblob(file, 0, 24)
+  if len(png) == 24 && png[12 : 15] == 0z49484452     " PNG: Ghostty decodes it itself
+    let [w, h] = [png[16] * 16777216 + png[17] * 65536 + png[18] * 256 + png[19],
+          \ png[20] * 16777216 + png[21] * 65536 + png[22] * 256 + png[23]]
+    let b64 = base64_encode(readblob(file))
+    for i in range(0, len(b64) - 1, 4096)
+      call s:Gfx((i ? '' : 'a=t,f=100,i=' . id . ',')
+            \ . 'q=2,m=' . (i + 4096 < len(b64)) . ';' . b64[i : i + 4095])
+    endfor
+  else                                                 " others: kitten decodes; keep
+    let out = system('kitten icat --unicode-placeholder --transfer-mode=stream --stdin=no'
+          \ . ' --use-window-size=1000,1000,20000,20000 --image-id=' . id . ' '
+          \ . shellescape(file))                       " its upload, not its placement
+    let [w, h] = (map(matchlist(out, ',s=\(\d\+\),v=\(\d\+\),')[1 : 2], 'str2nr(v:val)')
+          \ + [0, 0])[: 1]
+    if v:shell_error || !w | echoerr 'kitten icat: ' . out | return | endif
+    call echoraw(substitute(out[: strridx(out, "\e\\") + 1], 'a=T,', 'a=t,', ''))
+  endif
+  let b:image = {'id': id, 'w': w, 'h': h, 'zoom': 1.0, 'cx': 0.5, 'cy': 0.5}
+  setlocal buftype=nofile noswapfile nomodifiable
+  execute printf('syntax match KittyImage%d /.*/', id)
+  nnoremap <buffer><silent><nowait> + :<C-u>call <SID>ImageZoom(1.5)<CR>
+  nnoremap <buffer><silent><nowait> _ :<C-u>call <SID>ImageZoom(1 / 1.5)<CR>
+  nnoremap <buffer><silent><nowait> = :<C-u>call <SID>ImageZoom(0)<CR>
+  for [keys, dx, dy] in [['h <Left>', -1, 0], ['l <Right>', 1, 0],
+        \ ['k <Up>', 0, -1], ['j <Down>', 0, 1]]
+    for k in split(keys)
+      execute printf('nnoremap <buffer><silent><nowait> %s :<C-u>call <SID>ImagePan(%d, %d)<CR>',
+            \ k, dx, dy)
+    endfor
+  endfor
+  call s:ImageDraw()
+endfunction
+
+" Place the image on a grid for the current zoom, and fill the buffer with the slice of
+" it that the window shows, centred on (cx, cy), a point of the image in fractions.
+function! s:ImageDraw() abort
+  let m = b:image
+  setlocal nonumber norelativenumber signcolumn=no nolist nowrap nocursorline
+  let [W, H, cw, ch] = [winwidth(0), winheight(0)] + s:cell
+  let fit = min([1.0 * W * cw / m.w, 1.0 * H * ch / m.h])         " image px -> screen px
+  let m.zoom = max([1.0, min([m.zoom, (296.0 + W) * cw / (fit * m.w),
+        \ 297.0 * ch / (fit * m.h)])])
+  let c = max([1, float2nr(m.w * fit * m.zoom / cw)])
+  let r = max([1, float2nr(m.h * fit * m.zoom / ch)])
+  let j0 = max([0, min([c - W, float2nr(round(m.cx * c - W / 2.0))])])
+  let i0 = max([0, min([r - H, float2nr(round(m.cy * r - H / 2.0))])])
+  let [m.c, m.r] = [c, r]
+  let [m.cx, m.cy] = [(j0 + min([W, c]) / 2.0) / c, (i0 + min([H, r]) / 2.0) / r]
+  call s:Gfx(printf('a=p,U=1,i=%d,p=1,c=%d,r=%d,q=2', m.id, c, r))
+  " (set on every draw, so a :colorscheme reload can't lose it)
+  execute printf('highlight KittyImage%d guifg=#%06x', m.id, m.id)
+  let ph = nr2char(0x10EEEE)
+  let [pad, rest] = [repeat(' ', (W - min([W, c])) / 2), repeat(ph, min([W, c]) - 1)]
+  let lines = map(range(i0, i0 + min([H, r]) - 1),
+        \ 'pad . ph . s:marks[v:val] . s:marks[j0] . rest')    " the rest continue the row
+  let lines = repeat([''], (H - len(lines)) / 2) + lines
+  setlocal modifiable
+  call setline(1, lines)
+  if line('$') > len(lines) | silent execute (len(lines) + 1) . ',$delete _' | endif
+  setlocal nomodifiable
+  call cursor(1, 1)
+endfunction
+
+function! s:ImageZoom(f) abort
+  if !exists('b:image') | return | endif
+  let b:image.zoom = a:f != 0 ? b:image.zoom * a:f : 1.0
+  call s:ImageDraw()
+endfunction
+
+function! s:ImagePan(dx, dy) abort      " a quarter of the window per step
+  if !exists('b:image') | return | endif
+  let b:image.cx += a:dx * v:count1 * winwidth(0) / 4.0 / b:image.c
+  let b:image.cy += a:dy * v:count1 * winheight(0) / 4.0 / b:image.r
+  call s:ImageDraw()
+endfunction
+
+function! s:ImageFree(buf) abort        " d=I: drop Ghostty's copy of the pixels too
+  let m = getbufvar(a:buf, 'image', {})
+  if !empty(m) | call s:Gfx(printf('a=d,d=I,i=%d,q=2', m.id)) | endif
+endfunction
+
+function! s:ImageRedraw() abort         " a resize, or a font change: refit every image
+  call s:CellSize()
+  for w in getwininfo()
+    if !empty(getbufvar(w.bufnr, 'image', {}))
+      call win_execute(w.winid, 'call ' . expand('<SID>') . 'ImageDraw()')
+    endif
+  endfor
+endfunction
+
+augroup vimrc_images
+  autocmd!
+  autocmd BufReadCmd *.png,*.jpg,*.jpeg,*.gif,*.webp call s:ImageOpen()
+  autocmd BufWinEnter * if exists('b:image') | call s:ImageDraw() | endif
+  autocmd BufUnload * call s:ImageFree(str2nr(expand('<abuf>')))
+  autocmd VimResized,WinResized * if !empty(s:cell) | call s:ImageRedraw() | endif
 augroup END
 
 " -- Reviewing changes: :Review <rev> ------------------------------------------------
